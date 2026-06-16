@@ -1,0 +1,21 @@
+from sklearn.svm import LinearSVC
+from sklearn.pipeline import Pipeline
+
+from classification.pipeline import build_preprocessor
+from config import RANDOM_STATE
+
+
+def build_svm_model() -> Pipeline:
+    return Pipeline(
+        steps=[
+            ("preprocessor", build_preprocessor(use_char_features=True)),
+            (
+                "model",
+                LinearSVC(
+                    C=1.0,
+                    max_iter=5000,
+                    random_state=RANDOM_STATE,
+                ),
+            ),
+        ]
+    )
