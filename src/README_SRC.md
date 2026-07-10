@@ -1,37 +1,9 @@
-# src folder
+# Source package
 
-This folder contains the implementation for the project:
-
-**Machine Learning Analysis of Patient Drug Reviews**
-
-## Main tasks
-
-1. Load the Drug Review Dataset.
-2. Clean and preprocess review text.
-3. Create sentiment labels from ratings.
-4. Train classification models:
-   - Logistic Regression
-   - Naive Bayes
-   - SVM
-5. Run clustering:
-   - K-Means
-   - Gaussian Mixture Models
-6. Save evaluation metrics and plots.
-
-## Example run
+Run the application from the repository root:
 
 ```bash
-python src/main.py --train data/drugsComTrain_raw.tsv --test data/drugsComTest_raw.tsv
+python -m src.main --train data/drugsComTest_raw.csv --sample-size 10000
 ```
 
-For faster testing:
-
-```bash
-python src/main.py --train data/drugsComTrain_raw.tsv --test data/drugsComTest_raw.tsv --sample-size 20000
-```
-
-To skip clustering:
-
-```bash
-python src/main.py --train data/drugsComTrain_raw.tsv --test data/drugsComTest_raw.tsv --skip-clustering
-```
+The implementation covers EDA, preprocessing, three-class label creation, TF-IDF and metadata features, Logistic Regression, Naive Bayes, Linear SVM, model persistence, and Macro-F1-based selection.

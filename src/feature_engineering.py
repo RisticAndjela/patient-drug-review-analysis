@@ -1,27 +1,33 @@
+import numpy as np
 import pandas as pd
-from config import POSITIVE_THRESHOLD
+
+try:
+    from .config import LOW_MAX_RATING, MEDIUM_MAX_RATING
+except ImportError:
+    from config import LOW_MAX_RATING, MEDIUM_MAX_RATING
+
+
+def rating_to_satisfaction(rating: float) -> str:
+    if rating <= LOW_MAX_RATING:
+        return "low"
+    if rating <= MEDIUM_MAX_RATING:
+        return "medium"
+    return "high"
 
 
 def add_engineered_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Create simple numeric features from text and date columns."""
+    """Create the three-class target and leakage-safe metadata features."""
     data = df.copy()
+    data["review_length"] = data["review"].str.len().astype(float)
+    data["word_count"] = data["review"].str.split().str.len().astype(float)
 
-    data["review_length"] = data["review"].str.len()
-    data["word_count"] = data["review"].str.split().str.len().fillna(0)
-
-    if "date" in data.columns:
-        dates = pd.to_datetime(data["date"], errors="coerce")
-        data["review_year"] = dates.dt.year
-        data["review_month"] = dates.dt.month
+    if "date" in data:
+        dates = pd.to_datetime(data["date"], format="mixed", errors="coerce")
+        data["review_year"] = dates.dt.year.astype(float)
+        data["review_month"] = dates.dt.month.astype(float)
     else:
-        data["review_year"] = pd.NA
-        data["review_month"] = pd.NA
+        data["review_year"] = np.nan
+        data["review_month"] = np.nan
 
-    data["review_year"] = data["review_year"].fillna(data["review_year"].median())
-    data["review_month"] = data["review_month"].fillna(data["review_month"].median())
-
-    # Binary classification target:
-    # 1 = positive patient experience, 0 = negative/neutral experience.
-    data["sentiment"] = (data["rating"] >= POSITIVE_THRESHOLD).astype(int)
-
+    data["satisfaction"] = data["rating"].map(rating_to_satisfaction)
     return data

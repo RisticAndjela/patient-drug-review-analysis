@@ -12,10 +12,10 @@ def build_clustering_features(df, max_features: int = 10000):
     scale well on very high-dimensional sparse TF-IDF matrices.
     """
     vectorizer = TfidfVectorizer(
-        max_features=max_features,
+        lowercase=True,
         ngram_range=(1, 2),
         min_df=3,
-        stop_words="english",
+        max_df=0.95,
         sublinear_tf=True,
     )
 

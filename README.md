@@ -1,82 +1,148 @@
-# Machine Learning Analysis of Patient Drug Reviews: Rating Prediction and Medication Pattern Discovery
+# Patient Drug Review Satisfaction Classification
 
-**Author:**
-Andjela Ristic SV67/2022
+**Author:** Andjela Ristic, SV67/2022
 
-## 1. Motivation
+This project predicts patient satisfaction from Drugs.com medication reviews. It is intentionally limited to one supervised machine-learning task: **three-class classification**.
 
-When people are prescribed a medication, they often look for experiences from other patients before deciding whether they feel comfortable using it. Websites such as Drugs.com contain thousands of reviews where people describe how a medication affected them, whether it helped their condition, and what side effects they experienced.
+## Problem definition
 
-While these reviews can be very useful, there are simply too many of them for a person to read and analyze manually. This made me wonder whether machine learning could automatically identify patterns in patient experiences and determine what makes a review positive or negative.
+Patient drug reviews contain personal descriptions of treatment effectiveness, side effects, and overall satisfaction. The information is valuable but unstructured and difficult to analyze manually at scale.
 
-I chose this topic because it combines healthcare, natural language processing, and machine learning, while also working with real-world data created by actual patients rather than artificially generated examples.
+The model predicts one of three satisfaction classes:
 
-## 2. Research Questions
+| Original rating | Satisfaction class |
+|---|---|
+| 1-4 | low |
+| 5-7 | medium |
+| 8-10 | high |
 
-The main goal of this project is to investigate whether patient satisfaction can be predicted from written drug reviews.
+The review text is the main signal. Optional structured metadata includes drug name, medical condition, useful-vote count, review length, word count, year, and month.
 
-More specifically, I would like to answer the following questions:
+## Dataset
 
-* Can a machine learning model correctly determine whether a patient had a positive or negative experience with a medication?
-* Which classification algorithm performs best on this task?
-* Are there groups of medications or reviews that naturally share similar characteristics?
-* Which words and expressions appear most often in positive and negative reviews?
+**Drug Review Dataset from Drugs.com — KUC Hackathon Winter 2018**
 
-The project uses the Drug Review Dataset collected from Drugs.com. The dataset contains more than 200,000 patient reviews and includes information such as the drug name, medical condition, review text, rating, review date, and usefulness score.
+Kaggle dataset: `jessicali9530/kuc-hackathon-winter-2018`
 
-To simplify the classification task, reviews with ratings of 7 or higher will be treated as positive, while reviews with ratings below 7 will be treated as negative.
+Expected columns:
 
-## 3. Related Work
+- `uniqueID`
+- `drugName`
+- `condition`
+- `review`
+- `rating`
+- `date`
+- `usefulCount`
 
-Patient reviews have become an increasingly popular source of information in healthcare research. Previous studies have shown that machine learning models can successfully analyze written reviews and identify useful information about treatment effectiveness, side effects, and patient satisfaction.
+The repository includes `data/drugsComTest_raw.csv`, so the entire pipeline can be demonstrated immediately. For the full experiment, also download the original training file from Kaggle.
 
-In the field of sentiment analysis, algorithms such as Naive Bayes, Logistic Regression, and Support Vector Machines are frequently used to classify text as positive or negative. Similar approaches have also been applied to medical reviews, where researchers try to understand how patients feel about different medications and treatments.
+## Methodology
 
-The findings from previous research suggest that review text contains enough information for machine learning models to make useful predictions, which makes this dataset a suitable choice for further investigation.
+The pipeline performs:
 
-## 4. Methodology
+1. data validation and duplicate removal;
+2. missing-value handling and conservative review-text cleaning;
+3. conversion of ratings into low, medium, and high satisfaction;
+4. exploratory data analysis;
+5. TF-IDF extraction with word unigrams and bigrams;
+6. optional one-hot and numeric metadata features;
+7. training of Logistic Regression, Multinomial Naive Bayes, and Linear SVM;
+8. evaluation with precision, recall, Macro F1, Weighted F1, and confusion matrices;
+9. final-model selection by **Macro F1-score**.
 
-The project will follow several steps.
+The original numerical `rating` is never included in the model inputs. This prevents target leakage.
 
-The first step will be data exploration in order to better understand the dataset and identify potential issues such as missing values, duplicated entries, or highly imbalanced classes.
+## Project structure
 
-After that, the review text will be cleaned by converting all characters to lowercase, removing punctuation, and eliminating unnecessary words that do not carry meaningful information.
+```text
+patient-drug-review-analysis-main/
+├── data/
+│   └── drugsComTest_raw.csv
+├── results/
+│   ├── models/
+│   ├── plots/
+│   └── reports/
+├── src/
+│   ├── classification/
+│   ├── evaluation/
+│   ├── visualization/
+│   ├── config.py
+│   ├── data_loader.py
+│   ├── feature_engineering.py
+│   ├── main.py
+│   └── preprocessing.py
+├── tests/
+├── requirements.txt
+└── README.md
+```
 
-Since machine learning algorithms cannot work directly with raw text, the reviews will be transformed into numerical features using TF-IDF vectorization.
+## Setup and execution on Windows PowerShell
 
-Several additional features will also be considered, including the drug name, medical condition, usefulness score, review length, and date-related information.
+Run these commands from the project root.
 
-For the classification task, the following algorithms will be evaluated:
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-* Logistic Regression
-* Naive Bayes
-* Support Vector Machine (SVM)
+Run a fast validation experiment on 10,000 rows:
 
-In addition to classification, clustering techniques will be used to explore hidden structures within the dataset. K-Means and Gaussian Mixture Models will be applied in order to determine whether reviews or medications naturally form meaningful groups.
+```powershell
+python -m src.main --train data\drugsComTest_raw.csv --sample-size 10000
+```
 
-## 5. Discussion
+Run all included rows:
 
-The dataset will be divided into training and testing subsets. Model performance will be evaluated on unseen data to ensure that the results reflect the model's ability to generalize rather than memorize the training examples.
+```powershell
+python -m src.main --train data\drugsComTest_raw.csv
+```
 
-For the classification task, the following metrics will be used:
+Run only one or more selected models:
 
-* Accuracy
-* Precision
-* Recall
-* F1-score
+```powershell
+python -m src.main --train data\drugsComTest_raw.csv --models logistic svm
+```
 
-For clustering, the quality of the obtained clusters will be evaluated using the Silhouette Score together with manual interpretation of the discovered groups.
+Run text-only classification without structured metadata:
 
-Different model configurations and hyperparameter values will be tested in order to find the most effective solution.
+```powershell
+python -m src.main --train data\drugsComTest_raw.csv --text-only
+```
 
-After training, the results of all models will be compared and analyzed. Special attention will be given to incorrectly classified reviews in order to better understand common sources of error and possible limitations of the approach.
+When both original Kaggle files are available:
 
-Finally, the project will investigate which words contribute the most to positive and negative predictions and whether the discovered clusters correspond to meaningful medication usage patterns.
+```powershell
+python -m src.main --train data\drugsComTrain_raw.tsv --test data\drugsComTest_raw.tsv
+```
 
-## 6. References
+The official test file is then preserved as unseen test data rather than merged into training data.
 
-1. Drug Review Dataset (Drugs.com), UCI Machine Learning Repository.
-2. Pedregosa et al., Scikit-learn: Machine Learning in Python.
-3. Jurafsky, D., Martin, J. H., Speech and Language Processing.
-4. Manning, C., Raghavan, P., Schütze, H., Introduction to Information Retrieval.
-5. Han, J., Kamber, M., Pei, J., Data Mining: Concepts and Techniques.
+## Running tests
+
+Install pytest and run:
+
+```powershell
+pip install pytest
+python -m pytest -q
+```
+
+## Outputs
+
+After execution, `results/` contains:
+
+- `classification_metrics.csv` — direct model comparison;
+- `run_summary.json` — selected model and run configuration;
+- `models/*.joblib` — trained pipelines;
+- `reports/*_classification_report.csv` and `.txt`;
+- `reports/*_confusion_matrix.csv`;
+- EDA and confusion-matrix plots in `plots/`.
+
+## Evaluation rationale
+
+Accuracy is reported but is not the selection criterion. The dataset can be imbalanced, and the medium class may be less frequent or harder to distinguish. Macro F1 gives equal importance to low, medium, and high satisfaction, so it is the primary metric. Weighted F1 is retained to show performance adjusted for class frequency.
+
+## Scope
+
+The project does not treat clustering or regression as separate tasks. Its final scope is supervised three-class satisfaction classification and comparative evaluation of three classical NLP models.
