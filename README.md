@@ -2,13 +2,18 @@
 
 **Author:** Andjela Ristic, SV67/2022
 
-This project predicts patient satisfaction from Drugs.com medication reviews. It is intentionally limited to one supervised machine-learning task: **three-class classification**.
+This project predicts patient satisfaction from Drugs.com medication reviews as `low`, `medium`, or `high`. The final runtime is intentionally narrow: one supervised classification task, one production classifier, and Macro F1 as the primary metric.
+
+## Final documentation
+
+- Final project summary: [docs/final_drug_review_report_human.txt](/C:/Users/panonit/Documents/masinsko/patient-drug-review-analysis/docs/final_drug_review_report_human.txt)
+- Historical model-comparison notes: [docs/experiment_results.md](/C:/Users/panonit/Documents/masinsko/patient-drug-review-analysis/docs/experiment_results.md)
+
+The `.txt` summary is a repository-safe manual writeup of the final scope and pipeline. Files under `results/` always reflect the most recent local run, so they may differ if the project was last executed with `--sample-size` or `--text-only`. Historical experiment comparisons remain in documentation only and are not regenerated as runtime charts or reports.
 
 ## Problem definition
 
-Patient drug reviews contain personal descriptions of treatment effectiveness, side effects, and overall satisfaction. The information is valuable but unstructured and difficult to analyze manually at scale.
-
-The model predicts one of three satisfaction classes:
+The target is derived from the original numeric `rating` column:
 
 | Original rating | Satisfaction class |
 |---|---|
@@ -16,15 +21,74 @@ The model predicts one of three satisfaction classes:
 | 5-7 | medium |
 | 8-10 | high |
 
-The review text is the main signal. Optional structured metadata includes drug name, medical condition, useful-vote count, review length, word count, year, and month.
+The original `rating` is used only to create `satisfaction`. It is never passed into the classifier, which prevents target leakage.
 
-## Dataset
+## Final runtime pipeline
 
-**Drug Review Dataset from Drugs.com — KUC Hackathon Winter 2018**
+`src.main` executes the complete final pipeline:
 
-Kaggle dataset: `jessicali9530/kuc-hackathon-winter-2018`
+1. Load a Drugs.com CSV or TSV file.
+2. Clean review text conservatively.
+3. Normalize metadata and drop unusable rows.
+4. Create engineered numeric features and the three-class target.
+5. Train one Linear SVM model.
+6. Save metrics, reports, plots, and the serialized model.
 
-Expected columns:
+### Inputs used by the classifier
+
+- review text: `review`
+- categorical metadata: `drugName`, `condition`
+- numeric metadata: `usefulCount`, `review_length`, `word_count`, `review_year`, `review_month`
+
+### Preprocessing and feature engineering
+
+- HTML entities and tags are removed.
+- Text is lowercased and URLs are removed.
+- Apostrophes are preserved to keep negations and contractions informative.
+- Non-alphanumeric punctuation is stripped.
+- Missing `drugName` and `condition` values become `unknown`.
+- `usefulCount` is coerced to a non-negative numeric value.
+- Invalid ratings, empty reviews, and exact duplicates are removed.
+- `review_length`, `word_count`, `review_year`, and `review_month` are engineered before modeling.
+
+### Final feature representation
+
+The classifier uses:
+
+```python
+TfidfVectorizer(
+    lowercase=True,
+    ngram_range=(1, 2),
+    min_df=3,
+    max_df=0.95,
+    sublinear_tf=True,
+    stop_words=None,
+    max_features=50_000,
+)
+```
+
+When metadata is enabled, the pipeline also applies:
+
+- `OneHotEncoder(handle_unknown="ignore", min_frequency=2)` to `drugName` and `condition`
+- `SimpleImputer(strategy="median")` and `MaxAbsScaler()` to numeric features
+
+### Final classifier
+
+```python
+LinearSVC(
+    C=0.5,
+    class_weight="balanced",
+    random_state=42,
+)
+```
+
+`--text-only` keeps the same Linear SVM but removes categorical and numeric metadata from the feature pipeline.
+
+## Dataset and split behavior
+
+Dataset source: `jessicali9530/kuc-hackathon-winter-2018`
+
+Expected raw columns:
 
 - `uniqueID`
 - `drugName`
@@ -34,51 +98,37 @@ Expected columns:
 - `date`
 - `usefulCount`
 
-The repository includes `data/drugsComTest_raw.csv`, so the entire pipeline can be demonstrated immediately. For the full experiment, also download the original training file from Kaggle.
+The repository includes `data/drugsComTest_raw.csv` for local execution.
 
-## Methodology
+Runtime split behavior:
 
-The pipeline performs:
+- with `--train` only: internal stratified 80/20 split
+- with `--train` and `--test`: use separate official files
+- with `--sample-size N`: subsample the training portion only, still stratified
 
-1. data validation and duplicate removal;
-2. missing-value handling and conservative review-text cleaning;
-3. conversion of ratings into low, medium, and high satisfaction;
-4. exploratory data analysis;
-5. TF-IDF extraction with word unigrams and bigrams;
-6. optional one-hot and numeric metadata features;
-7. training of Logistic Regression, Multinomial Naive Bayes, and Linear SVM;
-8. evaluation with precision, recall, Macro F1, Weighted F1, and confusion matrices;
-9. final-model selection by **Macro F1-score**.
+## Evaluation
 
-The original numerical `rating` is never included in the model inputs. This prevents target leakage.
+Because the dataset is imbalanced, Macro F1 is the primary metric. Final evaluation includes:
 
-## Project structure
+- precision, recall, and F1-score for `low`, `medium`, and `high`
+- macro precision
+- macro recall
+- Macro F1
+- Weighted F1 as a secondary descriptive metric
+- confusion matrix
+- class support
 
-```text
-patient-drug-review-analysis-main/
-├── data/
-│   └── drugsComTest_raw.csv
-├── results/
-│   ├── models/
-│   ├── plots/
-│   └── reports/
-├── src/
-│   ├── classification/
-│   ├── evaluation/
-│   ├── visualization/
-│   ├── config.py
-│   ├── data_loader.py
-│   ├── feature_engineering.py
-│   ├── main.py
-│   └── preprocessing.py
-├── tests/
-├── requirements.txt
-└── README.md
-```
+Accuracy is intentionally not calculated, saved, or used for model selection.
 
-## Setup and execution on Windows PowerShell
+The main remaining weakness is the `medium` class, which is harder to separate from the two extremes because many 5-7 reviews contain mixed sentiment.
 
-Run these commands from the project root.
+## Final scope
+
+The final submitted application is the classification path driven by [`src/main.py`](/C:/Users/panonit/Documents/masinsko/patient-drug-review-analysis/src/main.py).
+
+## Setup
+
+Run from the project root in Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -87,62 +137,52 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Run a fast validation experiment on 10,000 rows:
+## Execution
+
+Quick sample run:
 
 ```powershell
 python -m src.main --train data\drugsComTest_raw.csv --sample-size 10000
 ```
 
-Run all included rows:
+Run on all rows in a single file with an internal stratified 80/20 split:
 
 ```powershell
 python -m src.main --train data\drugsComTest_raw.csv
 ```
 
-Run only one or more selected models:
-
-```powershell
-python -m src.main --train data\drugsComTest_raw.csv --models logistic svm
-```
-
-Run text-only classification without structured metadata:
-
-```powershell
-python -m src.main --train data\drugsComTest_raw.csv --text-only
-```
-
-When both original Kaggle files are available:
+Run with the official train/test files:
 
 ```powershell
 python -m src.main --train data\drugsComTrain_raw.tsv --test data\drugsComTest_raw.tsv
 ```
 
-The official test file is then preserved as unseen test data rather than merged into training data.
-
-## Running tests
-
-Install pytest and run:
+Run the text-only variant without metadata:
 
 ```powershell
-pip install pytest
-python -m pytest -q
+python -m src.main --train data\drugsComTest_raw.csv --text-only
 ```
 
 ## Outputs
 
-After execution, `results/` contains:
+Each run writes:
 
-- `classification_metrics.csv` — direct model comparison;
-- `run_summary.json` — selected model and run configuration;
-- `models/*.joblib` — trained pipelines;
-- `reports/*_classification_report.csv` and `.txt`;
-- `reports/*_confusion_matrix.csv`;
-- EDA and confusion-matrix plots in `plots/`.
+- `results/final_metrics.csv`
+- `results/run_summary.json`
+- `results/models/linear_svm.joblib`
+- `results/reports/linear_svm_classification_report.txt`
+- `results/reports/linear_svm_classification_report.csv`
+- `results/reports/linear_svm_confusion_matrix.csv`
+- `results/plots/linear_svm_confusion_matrix.png`
+- `results/plots/rating_distribution.csv`
+- `results/plots/rating_distribution.png`
+- `results/plots/satisfaction_distribution.csv`
+- `results/plots/satisfaction_distribution.png`
+- `results/plots/top_conditions.csv`
+- `results/plots/top_drugs.csv`
+- `results/plots/numeric_summary.csv`
+- `results/plots/missing_values.csv`
 
-## Evaluation rationale
+## Warning
 
-Accuracy is reported but is not the selection criterion. The dataset can be imbalanced, and the medium class may be less frequent or harder to distinguish. Macro F1 gives equal importance to low, medium, and high satisfaction, so it is the primary metric. Weighted F1 is retained to show performance adjusted for class frequency.
-
-## Scope
-
-The project does not treat clustering or regression as separate tasks. Its final scope is supervised three-class satisfaction classification and comparative evaluation of three classical NLP models.
+This model analyzes user-reported experience from online reviews. It is not medical advice and must not be used to diagnose, prescribe, or replace professional clinical judgment.

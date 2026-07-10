@@ -2,8 +2,6 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
-results/models/*.joblib
-results/reports/*.txt
-results/reports/*.csv
+results
 results/plots/*.png
 .DS_Store
